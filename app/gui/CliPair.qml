@@ -9,7 +9,9 @@ Item {
     }
 
     function onPairing(pcName, pin) {
-        stageLabel.text = qsTr("Pairing... Please enter '%1' on %2.").arg(pin).arg(pcName)
+        // Joga Nuvem: com o agente da GPU o codigo e confirmado sozinho.
+        // Sem o agente, o jogador informa este codigo ao suporte.
+        stageLabel.text = "Autorizando este PC no servidor... Codigo " + pin
     }
 
     function onFailed(message) {

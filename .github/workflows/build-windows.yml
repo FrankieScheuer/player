@@ -1,0 +1,90 @@
+name: Build - Joga Nuvem Player (Windows x64)
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Dependencias (FFmpeg, SDL, OpenSSL...)
+        shell: pwsh
+        run: ./setup-deps.ps1
+
+      - name: Qt 6.12.1
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: 6.12.1
+          arch: win64_msvc2022_64
+          cache: true
+          aqtsource: 'git+https://github.com/miurahr/aqtinstall.git@073e34d7c2ab4ae6961ed7cca690b3abd5ba5a7e'
+
+      - name: MSVC x64
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Compilar
+        shell: cmd
+        run: scripts\joganuvem-build.cmd
+
+      - name: Conferir
+        shell: pwsh
+        run: |
+          $exe = 'build/JogaNuvemPlayer/JogaNuvemPlayer.exe'
+          if (-not (Test-Path $exe)) { throw 'exe ausente' }
+          $v = & $exe --version | Out-String
+          Write-Host $v
+          if ($v -notmatch 'Joga Nuvem Player') { throw 'versao inesperada' }
+          foreach ($f in 'LICENSE.txt','NOTICE.txt','vcruntime140.dll','Qt6Core.dll') {
+            if (-not (Test-Path "build/JogaNuvemPlayer/$f")) { throw "faltou $f" }
+          }
+
+      - name: Pacote zip
+        shell: pwsh
+        run: |
+          $name = if ($env:GITHUB_REF_TYPE -eq 'tag') { "JogaNuvemPlayer-$($env:GITHUB_REF_NAME)-win-x64" } else { "JogaNuvemPlayer-$($env:GITHUB_SHA.Substring(0,7))-win-x64" }
+          "PKG=$name" >> $env:GITHUB_ENV
+          Compress-Archive -Path build/JogaNuvemPlayer/* -DestinationPath "build/$name.zip"
+          (Get-FileHash "build/$name.zip" -Algorithm SHA256).Hash.ToLower() + "  $name.zip" | Out-File -Encoding ascii "build/$name.zip.sha256"
+
+      - name: Artefato
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.PKG }}
+          path: |
+            build/${{ env.PKG }}.zip
+            build/${{ env.PKG }}.zip.sha256
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publicar release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
+            --title "Joga Nuvem Player $GITHUB_REF_NAME" \
+            --notes "Build Windows x64. Código-fonte completo nesta tag (GPLv3). Baseado no Moonlight; veja NOTICE.txt."

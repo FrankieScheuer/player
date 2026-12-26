@@ -97,7 +97,8 @@ void Session::clStageFailed(int stage, int errorCode)
 {
     // Perform the port test now, while we're on the async connection thread and not blocking the UI.
     unsigned int portFlags = LiGetPortFlagsFromStage(stage);
-    s_ActiveSession->m_PortTestResults = LiTestClientConnectivity(CONN_TEST_SERVER, 443, portFlags);
+    // Joga Nuvem: sem teste de portas em servidor de terceiros.
+    s_ActiveSession->m_PortTestResults = ML_TEST_RESULT_INCONCLUSIVE;
 
     char failingPorts[128];
     LiStringifyPortFlags(portFlags, ", ", failingPorts, sizeof(failingPorts));
@@ -1006,7 +1007,7 @@ void Session::emitLaunchWarning(QString text)
 bool Session::validateLaunch(SDL_Window* testWindow)
 {
     if (!m_Computer->isSupportedServerVersion) {
-        emit displayLaunchError(tr("The version of GeForce Experience on %1 is not supported by this build of Moonlight. You must update Moonlight to stream from %1.").arg(m_Computer->name));
+        emit displayLaunchError(tr("O servidor %1 nao e compativel com esta versao do Joga Nuvem Player. Atualize o aplicativo.").arg(m_Computer->name));
         return false;
     }
 
@@ -1235,7 +1236,7 @@ bool Session::validateLaunch(SDL_Window* testWindow)
 
     // Check for unmapped gamepads
     if (!SdlInputHandler::getUnmappedGamepads().isEmpty()) {
-        emitLaunchWarning(tr("An attached gamepad has no mapping and won't be usable. Visit the Moonlight help to resolve this."));
+        emitLaunchWarning(tr("Um controle conectado nao e compativel e sera ignorado."));
     }
 
     // If we removed all codecs with the checks above, use H.264 as the codec of last resort.
@@ -1324,7 +1325,8 @@ private:
 
             // Run the port test for unexpected terminations that have associated ports
             // before notifying the UI so sessionFinished() receives the result.
-            m_Session->m_PortTestResults = LiTestClientConnectivity(CONN_TEST_SERVER, 443, portFlags);
+            // Joga Nuvem: sem teste de portas em servidor de terceiros.
+            m_Session->m_PortTestResults = ML_TEST_RESULT_INCONCLUSIVE;
         }
 
         // Notify the UI
@@ -1911,6 +1913,43 @@ void Session::dispatchDeferredCleanup()
     QThreadPool::globalInstance()->start(new DeferredSessionCleanupTask(this));
 }
 
+// Joga Nuvem: o app passa JN_SESSION_END (epoch em segundos) com o fim do tempo comprado.
+// O player avisa 10, 5 e 1 minuto antes e fecha a transmissao 30 s depois do fim.
+// O servidor continua sendo a autoridade: ele desfaz o pareamento quando o tempo acaba.
+static bool jnUpdateTimeNotice(Overlay::OverlayManager& overlay)
+{
+    static const qint64 end = qEnvironmentVariable("JN_SESSION_END").toLongLong();
+    static qint64 nextCheck = 0, hideAt = 0;
+    static int shown = -1;
+    if (end <= 0) {
+        return false;
+    }
+    const qint64 now = QDateTime::currentSecsSinceEpoch();
+    if (now < nextCheck) {
+        return false;
+    }
+    nextCheck = now + 1;
+    const qint64 left = end - now;
+    if (left <= -30) {
+        return true;
+    }
+    const int mark = left <= 60 ? 1 : left <= 300 ? 5 : left <= 600 ? 10 : 0;
+    if (mark != 0 && mark != shown) {
+        shown = mark;
+        hideAt = now + 12;
+        const QByteArray text = (mark == 1
+            ? QStringLiteral("Falta 1 minuto do seu tempo.\nSalve o jogo agora.")
+            : QStringLiteral("Faltam %1 minutos do seu tempo.\nSalve o jogo.").arg(mark)).toUtf8();
+        overlay.updateOverlayText(Overlay::OverlayStatusUpdate, text.constData());
+        overlay.setOverlayState(Overlay::OverlayStatusUpdate, true);
+    }
+    else if (hideAt != 0 && now >= hideAt) {
+        hideAt = 0;
+        overlay.setOverlayState(Overlay::OverlayStatusUpdate, false);
+    }
+    return false;
+}
+
 void Session::exec()
 {
     // If the connection failed, clean up and abort the connection.
@@ -1975,7 +2014,7 @@ void Session::exec()
 #ifdef Q_OS_DARWIN
     std::string windowName = QString(m_Computer->name).toStdString();
 #else
-    std::string windowName = QString(m_Computer->name + " - Moonlight").toStdString();
+    std::string windowName = QString(m_App.name + " - Joga Nuvem").toStdString();
 #endif
 
     m_Window = SDL_CreateWindow(windowName.c_str(),
@@ -2093,6 +2132,12 @@ void Session::exec()
     // because we want to suspend all Qt processing until the stream is over.
     SDL_Event event;
     for (;;) {
+        if (jnUpdateTimeNotice(m_OverlayManager)) {
+            SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Joga Nuvem: tempo da sessao acabou");
+            SDL_Event quitEvent = {};
+            quitEvent.type = SDL_QUIT;
+            SDL_PushEvent(&quitEvent);
+        }
 #if SDL_VERSION_ATLEAST(2, 0, 18) && !defined(STEAM_LINK)
         // SDL 2.0.18 has a proper wait event implementation that uses platform
         // support to block on events rather than polling on Windows, macOS, X11,

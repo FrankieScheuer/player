@@ -16,7 +16,51 @@
 #define SER_CERT "certificate"
 #define SER_KEY "key"
 
+#ifdef Q_OS_WIN32
+#include <windows.h>
+#include <wincrypt.h>
+#endif
+
 namespace {
+// Joga Nuvem: a chave privada do cliente fica cifrada com a DPAPI do Windows,
+// presa ao usuario do Windows. Outro usuario ou outra maquina nao consegue usar.
+const QByteArray kDpapiPrefix = QByteArrayLiteral("dpapi:");
+
+QByteArray protectKey(const QByteArray& pem)
+{
+#ifdef Q_OS_WIN32
+    DATA_BLOB in = { static_cast<DWORD>(pem.size()), reinterpret_cast<BYTE*>(const_cast<char*>(pem.constData())) };
+    DATA_BLOB out = {};
+    if (CryptProtectData(&in, L"Joga Nuvem Player", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)) {
+        QByteArray sealed = kDpapiPrefix + QByteArray(reinterpret_cast<const char*>(out.pbData), static_cast<int>(out.cbData)).toBase64();
+        LocalFree(out.pbData);
+        return sealed;
+    }
+    qWarning() << "CryptProtectData failed:" << GetLastError();
+#endif
+    return pem;
+}
+
+QByteArray unprotectKey(const QByteArray& stored)
+{
+#ifdef Q_OS_WIN32
+    if (stored.startsWith(kDpapiPrefix)) {
+        QByteArray raw = QByteArray::fromBase64(stored.mid(kDpapiPrefix.size()));
+        DATA_BLOB in = { static_cast<DWORD>(raw.size()), reinterpret_cast<BYTE*>(raw.data()) };
+        DATA_BLOB out = {};
+        if (CryptUnprotectData(&in, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)) {
+            QByteArray pem(reinterpret_cast<const char*>(out.pbData), static_cast<int>(out.cbData));
+            SecureZeroMemory(out.pbData, out.cbData);
+            LocalFree(out.pbData);
+            return pem;
+        }
+        qWarning() << "CryptUnprotectData failed:" << GetLastError();
+        return QByteArray();
+    }
+#endif
+    return stored;
+}
+
 struct ClientKeyPairDeleter
 {
     static inline void cleanup(PCLIENT_KEYPAIR keyPair)
@@ -85,7 +129,7 @@ void IdentityManager::createCredentials(QSettings& settings)
     }
 
     settings.setValue(SER_CERT, m_CachedPemCert);
-    settings.setValue(SER_KEY, m_CachedPrivateKey);
+    settings.setValue(SER_KEY, protectKey(m_CachedPrivateKey));
 
     qInfo() << "Wrote new identity credentials to settings";
 }
@@ -95,7 +139,8 @@ IdentityManager::IdentityManager()
     QSettings settings;
 
     m_CachedPemCert = settings.value(SER_CERT).toByteArray();
-    m_CachedPrivateKey = settings.value(SER_KEY).toByteArray();
+    const QByteArray storedKey = settings.value(SER_KEY).toByteArray();
+    m_CachedPrivateKey = unprotectKey(storedKey);
 
     if (m_CachedPemCert.isEmpty() || m_CachedPrivateKey.isEmpty()) {
         qInfo() << "No existing credentials found";
@@ -116,6 +161,11 @@ IdentityManager::IdentityManager()
     }
     if (getSslKey().isNull()) {
         qFatal("Private key is unreadable");
+    }
+
+    // Joga Nuvem: chave antiga em texto puro e cifrada no lugar.
+    if (!settings.value(SER_KEY).toByteArray().startsWith(kDpapiPrefix)) {
+        settings.setValue(SER_KEY, protectKey(m_CachedPrivateKey));
     }
 
     // Load the unique ID from settings

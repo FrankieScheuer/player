@@ -478,8 +478,7 @@ ComputerManager::ComputerManager(StreamingPreferences* prefs)
         m_LastSerializedHosts[computer->uuid] = *computer;
     }
 
-    // Fetch latest compatibility data asynchronously
-    m_CompatFetcher.start();
+    // Joga Nuvem: sem consultas a servidores de terceiros. O host e o nosso Sunshine.
 
     // Start the delayed flush thread to handle saveHosts() calls
     m_DelayedFlushThread = new DelayedFlushThread(this);
@@ -678,7 +677,8 @@ void ComputerManager::startPolling()
         return;
     }
 
-    if (m_Prefs->enableMdns) {
+    // Joga Nuvem: nunca procurar PCs na rede local; o app informa o host.
+    if (false && m_Prefs->enableMdns) {
         // Start an MDNS query for GameStream hosts
         m_MdnsServer.reset(new QMdnsEngine::Server());
         m_MdnsBrowser = new QMdnsEngine::Browser(m_MdnsServer.data(), "_nvstream._tcp.local.");

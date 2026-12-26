@@ -68,7 +68,12 @@ NvPairingManager::pair(QString appVersion, QString pin, QSslCertificate& serverC
     QByteArray expectedServerIdUtf8 = m_ExpectedServerId.toUtf8();
     QByteArray serverAddressUtf8 = m_Http.address().address().toUtf8();
 
+    // Joga Nuvem: o app passa JN_DEVICE_NAME (ex.: jn-u12-t34). O agente da GPU
+    // usa esse nome para achar o pareamento certo na fila do Sunshine.
+    const QByteArray deviceNameUtf8 = qgetenv("JN_DEVICE_NAME").left(64);
+
     PAIRING_CONFIG config = {};
+    config.clientDeviceName = deviceNameUtf8.isEmpty() ? nullptr : deviceNameUtf8.constData();
     config.uniqueId = uniqueIdUtf8.constData();
     config.pin = pinUtf8.constData();
     config.clientCertPem = clientCertPem.constData();

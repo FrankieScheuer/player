@@ -18,11 +18,7 @@ MappingManager::MappingManager()
 {
     QSettings settings;
 
-    // Load updated mappings from the Internet once per Moonlight launch
-    if (s_MappingFetcher == nullptr) {
-        s_MappingFetcher = new MappingFetcher();
-        s_MappingFetcher->start();
-    }
+    // Joga Nuvem: usa so o gamecontrollerdb.txt empacotado, sem baixar da Internet.
 
     // First load existing saved mappings. This ensures the user's
     // hints can always override the old data.

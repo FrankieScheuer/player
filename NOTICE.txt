@@ -1,0 +1,30 @@
+Joga Nuvem Player
+=================
+
+O Joga Nuvem Player é uma versão modificada do Moonlight PC (moonlight-qt),
+cliente de streaming de código aberto do Moonlight Game Streaming Project.
+
+  Projeto original: https://github.com/moonlight-stream/moonlight-qt
+  Licença: GNU General Public License v3 (arquivo LICENSE.txt)
+
+Este programa é distribuído SEM NENHUMA GARANTIA, nos termos da GPLv3.
+Você pode copiar, alterar e redistribuir este programa nos termos dessa licença.
+O código-fonte completo desta versão, com as alterações do Joga Nuvem, está em:
+  https://github.com/FrankieScheuer/player
+
+Alterações do Joga Nuvem em relação ao original:
+- Nome, ícone e pasta de configuração próprios.
+- Abre só pelo aplicativo Joga Nuvem (sem tela de PCs nem busca na rede local).
+- Sem consultas a servidores de terceiros (atualizações, compatibilidade,
+  mapeamentos de controle e teste de portas).
+- Chave privada do cliente cifrada com a DPAPI do Windows.
+- Avisos de fim do tempo comprado durante a partida.
+- Textos da interface em português do Brasil.
+
+"Moonlight" é nome do projeto original. O Joga Nuvem não é afiliado ao
+Moonlight Game Streaming Project nem endossado por ele.
+
+Componentes de terceiros incluídos (cada um com sua licença):
+Qt 6 (LGPLv3), SDL, FFmpeg, OpenSSL, Opus, libplacebo, moonlight-common-c,
+ENet, qmdnsengine, h264bitstream e o runtime do Microsoft Visual C++
+(redistribuível).

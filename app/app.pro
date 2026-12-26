@@ -3,6 +3,8 @@ CONFIG += c++17
 
 unix:!macx {
     TARGET = moonlight
+} else:win32 {
+    TARGET = JogaNuvemPlayer
 } else {
     # On macOS, this is the name displayed in the global menu bar
     TARGET = Moonlight
@@ -558,10 +560,13 @@ unix:!macx: {
     INSTALLS += target desktop icons appstream
 }
 win32 {
-    RC_ICONS = moonlight.ico
-    QMAKE_TARGET_COMPANY = Moonlight Game Streaming Project
-    QMAKE_TARGET_DESCRIPTION = Moonlight Game Streaming Client
-    QMAKE_TARGET_PRODUCT = Moonlight
+    RC_ICONS = joganuvem.ico
+    QMAKE_TARGET_COMPANY = Joga Nuvem
+    QMAKE_TARGET_DESCRIPTION = Joga Nuvem Player (baseado no Moonlight, GPLv3)
+    QMAKE_TARGET_PRODUCT = Joga Nuvem Player
+    QMAKE_TARGET_COPYRIGHT = GPLv3. Baseado no Moonlight (moonlight-stream.org)
+    # Protecao da chave do cliente com DPAPI (identitymanager.cpp)
+    LIBS += crypt32.lib
 
     CONFIG -= embed_manifest_exe
     QMAKE_LFLAGS += /MANIFEST:embed /MANIFESTINPUT:$${PWD}/Moonlight.exe.manifest

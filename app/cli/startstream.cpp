@@ -140,7 +140,7 @@ public:
                 } else {
                     m_State = StateFailure;
                     QString msg = QObject::tr("Computer %1 has not been paired. "
-                                              "Please open Moonlight to pair before streaming.")
+                                              "Este PC ainda nao foi autorizado. Abra o Joga Nuvem e clique em Jogar.")
                             .arg(event.computer->name);
                     emit q->failed(msg);
                 }
