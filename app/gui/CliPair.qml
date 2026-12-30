@@ -1,40 +1,34 @@
-import QtQuick 2.0
-import QtQuick.Controls 2.2
+import QtQuick 2.15
+import QtQuick.Controls 2.15
 
 import ComputerManager 1.0
 
 Item {
     function onSearchingComputer() {
-        stageLabel.text = qsTr("Establishing connection to PC...")
+        launchView.stageText = "Conectando ao servidor em São Paulo…"
+        launchView.progress = 0.35
     }
 
     function onPairing(pcName, pin) {
-        // Joga Nuvem: com o agente da GPU o codigo e confirmado sozinho.
-        // Sem o agente, o jogador informa este codigo ao suporte.
-        stageLabel.text = "Autorizando este PC no servidor... Codigo " + pin
+        launchView.stageText = "Autorizando este PC no servidor… Código " + pin
+        launchView.progress = 0.72
     }
 
     function onFailed(message) {
-        stageIndicator.visible = false
+        launchView.animating = false
         errorDialog.text = message
         errorDialog.open()
     }
 
     function onSuccess(appName) {
-        stageIndicator.visible = false
+        launchView.progress = 1.0
+        launchView.animating = false
         pairCompleteDialog.open()
     }
 
-    // Allow user to back out of pairing
-    Keys.onEscapePressed: {
-        Qt.quit()
-    }
-    Keys.onBackPressed: {
-        Qt.quit()
-    }
-    Keys.onCancelPressed: {
-        Qt.quit()
-    }
+    Keys.onEscapePressed: Qt.quit()
+    Keys.onBackPressed: Qt.quit()
+    Keys.onCancelPressed: Qt.quit()
 
     StackView.onActivated: {
         if (!launcher.isExecuted()) {
@@ -48,24 +42,15 @@ Item {
         }
     }
 
-    Row {
-        anchors.centerIn: parent
-        spacing: 5
-        id: stageIndicator
-
-        BusyIndicator {
-            id: stageSpinner
-            running: visible
-        }
-
-        Label {
-            id: stageLabel
-            height: stageSpinner.height
-            font.pointSize: 20
-            verticalAlignment: Text.AlignVCenter
-
-            wrapMode: Text.Wrap
-        }
+    JnLaunchScreen {
+        id: launchView
+        anchors.fill: parent
+        appName: "Joga Nuvem"
+        eyebrowText: "AUTORIZAÇÃO SEGURA"
+        stageText: "Preparando certificado seguro deste PC…"
+        showSteps: false
+        progress: 0.25
+        onCancelRequested: Qt.quit()
     }
 
     ErrorMessageDialog {
@@ -80,7 +65,7 @@ Item {
         id: pairCompleteDialog
         closePolicy: Popup.CloseOnEscape
 
-        text:qsTr("Pairing completed successfully")
+        text: qsTr("PC autorizado com sucesso!")
         standardButtons: Dialog.Ok
         onClosed: {
             Qt.quit()

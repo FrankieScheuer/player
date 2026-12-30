@@ -1,15 +1,19 @@
-import QtQuick 2.0
-import QtQuick.Controls 2.2
+import QtQuick 2.15
+import QtQuick.Controls 2.15
 
 import ComputerManager 1.0
 
 Item {
     function onSearchingComputer() {
-        stageLabel.text = qsTr("Establishing connection to PC...")
+        launchView.stageText = "Conectando ao servidor em São Paulo…"
+        launchView.currentStep = 0
+        launchView.progress = 0.24
     }
 
     function onSearchingApp() {
-        stageLabel.text = qsTr("Loading app list...")
+        launchView.stageText = "Localizando sua sessão dedicada…"
+        launchView.currentStep = 1
+        launchView.progress = 0.38
     }
 
     function onSessionCreated(appName, session) {
@@ -22,6 +26,7 @@ Item {
     }
 
     function onLaunchFailed(message) {
+        launchView.animating = false
         errorDialog.text = message
         errorDialog.open()
         console.error(message)
@@ -31,6 +36,9 @@ Item {
         quitAppDialog.appName = appName
         quitAppDialog.open()
     }
+
+    Keys.onEscapePressed: Qt.quit()
+    Keys.onBackPressed: Qt.quit()
 
     StackView.onActivated: {
         toolBar.visible = false
@@ -45,23 +53,15 @@ Item {
         }
     }
 
-    Row {
-        anchors.centerIn: parent
-        spacing: 5
-
-        BusyIndicator {
-            id: stageSpinner
-            running: visible
-        }
-
-        Label {
-            id: stageLabel
-            height: stageSpinner.height
-            font.pointSize: 20
-            verticalAlignment: Text.AlignVCenter
-
-            wrapMode: Text.Wrap
-        }
+    JnLaunchScreen {
+        id: launchView
+        anchors.fill: parent
+        appName: "GTA VI"
+        eyebrowText: "CONECTANDO À NUVEM"
+        stageText: "Conectando ao servidor em São Paulo…"
+        currentStep: 0
+        progress: 0.16
+        onCancelRequested: Qt.quit()
     }
 
     ErrorMessageDialog {
@@ -74,12 +74,15 @@ Item {
 
     NavigableMessageDialog {
         id: quitAppDialog
-        text:qsTr("Are you sure you want to quit %1? Any unsaved progress will be lost.").arg(appName)
+        text: qsTr("Are you sure you want to quit %1? Any unsaved progress will be lost.").arg(appName)
         standardButtons: Dialog.Yes | Dialog.No
         property string appName : ""
 
         function quitApp() {
-            stageLabel.text = qsTranslate("QuitSegue", "Quitting %1...").arg(appName)
+            launchView.eyebrowText = "ENCERRANDO SESSÃO"
+            launchView.stageText = "Encerrando " + appName + "…"
+            launchView.currentStep = 3
+            launchView.progress = 0.88
             launcher.quitRunningApp()
         }
 

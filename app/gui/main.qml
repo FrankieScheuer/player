@@ -20,23 +20,23 @@ ApplicationWindow {
 
     id: window
     width: 1280
-    height: 600
+    height: 720
+    color: "#09090D"
+    flags: !isGuiLaunch ? (Qt.Window | Qt.FramelessWindowHint) : Qt.Window
 
     // This function runs prior to creation of the initial StackView item
     function doEarlyInit() {
-        // Override the background color to Material 2 colors for Qt 6.5+
-        // in order to improve contrast between GFE's placeholder box art
-        // and the background of the app grid.
-        if (SystemProperties.usesMaterial3Theme) {
-            Material.background = "#303030"
-        }
+        Material.background = "#09090D"
+        Material.accent = "#FF5C8A"
 
         SdlGamepadKeyNavigation.enable()
     }
 
     Component.onCompleted: {
-        // Show the window according to the user's preferences
-        if (SystemProperties.hasDesktopEnvironment) {
+        // Joga Nuvem: abertura direta via app entra em tela cheia sem barra cinza do Moonlight.
+        if (!isGuiLaunch) {
+            window.showFullScreen()
+        } else if (SystemProperties.hasDesktopEnvironment) {
             if (StreamingPreferences.uiDisplayMode == StreamingPreferences.UI_MAXIMIZED) {
                 window.showMaximized()
             }
@@ -114,6 +114,18 @@ ApplicationWindow {
         id: stackView
         anchors.fill: parent
         focus: true
+        pushEnter: !isGuiLaunch ? noTransition : defaultPushEnter
+        pushExit: !isGuiLaunch ? noTransition : defaultPushExit
+
+        Transition { id: noTransition }
+        Transition {
+            id: defaultPushEnter
+            PropertyAnimation { property: "opacity"; from: 0; to: 1; duration: 150 }
+        }
+        Transition {
+            id: defaultPushExit
+            PropertyAnimation { property: "opacity"; from: 1; to: 0; duration: 150 }
+        }
 
         Component.onCompleted: {
             // Perform our early initialization before constructing
@@ -259,7 +271,8 @@ ApplicationWindow {
 
     header: ToolBar {
         id: toolBar
-        height: 60
+        visible: isGuiLaunch
+        height: visible ? 60 : 0
         anchors.topMargin: 5
         anchors.bottomMargin: 5
 

@@ -1,19 +1,22 @@
-import QtQuick 2.0
-import QtQuick.Controls 2.2
+import QtQuick 2.15
+import QtQuick.Controls 2.15
 
 import ComputerManager 1.0
 import Session 1.0
 
 Item {
     function onSearchingComputer() {
-        stageLabel.text = qsTr("Establishing connection to PC...")
+        launchView.stageText = "Conectando ao servidor em São Paulo…"
+        launchView.progress = 0.45
     }
 
     function onQuittingApp() {
-        stageLabel.text = qsTr("Quitting app...")
+        launchView.stageText = "Salvando seu progresso e encerrando o jogo…"
+        launchView.progress = 0.85
     }
 
     function onFailure(message) {
+        launchView.animating = false
         errorDialog.text = message
         errorDialog.open()
     }
@@ -28,23 +31,15 @@ Item {
         }
     }
 
-    Row {
-        anchors.centerIn: parent
-        spacing: 5
-
-        BusyIndicator {
-            id: stageSpinner
-            running: visible
-        }
-
-        Label {
-            id: stageLabel
-            height: stageSpinner.height
-            font.pointSize: 20
-            verticalAlignment: Text.AlignVCenter
-
-            wrapMode: Text.Wrap
-        }
+    JnLaunchScreen {
+        id: launchView
+        anchors.fill: parent
+        appName: "GTA VI"
+        eyebrowText: "ENCERRANDO SESSÃO"
+        stageText: "Salvando seu progresso…"
+        currentStep: 3
+        progress: 0.40
+        showCancel: false
     }
 
     ErrorMessageDialog {
